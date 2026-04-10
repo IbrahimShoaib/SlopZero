@@ -1,0 +1,75 @@
+import { NextResponse } from 'next/server';
+import { GoogleGenAI, Type } from "@google/genai";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+export async function POST(req: Request) {
+  try {
+    const { text, patterns } = await req.json();
+
+    if (!text || text.trim().length < 10) {
+      return NextResponse.json(
+        { error: "Text is too short for meaningful analysis." },
+        { status: 400 }
+      );
+    }
+    
+    // Format the patterns into a readable string for the prompt
+    let patternString = "";
+    if (patterns && Array.isArray(patterns)) {
+      patternString = patterns.map(p => `- "${p.pattern}": ${p.description}`).join("\n      ");
+    }
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: `Analyze the following text for indicators of AI-generated "slop". 
+      Look for common LLM writing patterns. Use the following specific slop patterns as your guide:
+      
+      ${patternString}
+
+      Also consider general robotic, repetitive sentence structures, overly balanced "both sides" concluding paragraphs, and excessive use of words like "crucial", "essential", "vital".
+      
+      Text to analyze:
+      """
+      ${text}
+      """`,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            score: {
+              type: Type.NUMBER,
+              description: "A score from 0 to 100, where 100 is definitely AI slop and 0 is definitely human.",
+            },
+            verdict: {
+              type: Type.STRING,
+              enum: ["Human", "Likely Human", "Uncertain", "Likely AI", "AI Slop"],
+              description: "A categorical verdict based on the score.",
+            },
+            reasoning: {
+              type: Type.STRING,
+              description: "A detailed explanation of why the text was flagged or cleared, mentioning specific patterns found.",
+            },
+            detectedPatterns: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: "A list of specific AI-like phrases or patterns detected in the text.",
+            },
+          },
+          required: ["score", "verdict", "reasoning", "detectedPatterns"],
+        },
+      },
+    });
+
+    const result = JSON.parse(response.text || "{}");
+    return NextResponse.json(result);
+  } catch (error: unknown) {
+    console.error("Error analyzing text:", error);
+    const errorMessage = error instanceof Error ? error.message : "Failed to analyze text";
+    return NextResponse.json(
+      { error: errorMessage },
+      { status: 500 }
+    );
+  }
+}
