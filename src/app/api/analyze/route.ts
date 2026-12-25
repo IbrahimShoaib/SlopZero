@@ -12,6 +12,7 @@ const HOUR = 60 * MINUTE;
 const checkRateLimit = createRateLimiter([
   { max: 5, windowMs: MINUTE, message: "Too many scans. Please wait a minute and try again." },
   { max: 30, windowMs: 24 * HOUR, message: "You have reached the daily scan limit. Please try again tomorrow." },
+  { max: 60, windowMs: HOUR, message: "SlopZero is busy right now. Please try again later.", appWide: true },
 ]);
 
 const SYSTEM_INSTRUCTION = `Analyze the text in the user's message for indicators of AI-generated "slop".

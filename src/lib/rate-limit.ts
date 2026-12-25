@@ -2,6 +2,8 @@ interface Limit {
   max: number;
   windowMs: number;
   message: string;
+  /** Count every visitor together instead of one at a time. */
+  appWide?: boolean;
 }
 
 /**
@@ -19,7 +21,9 @@ export function createRateLimiter(limits: Limit[]) {
 
     const broken = limits.find((limit) => {
       const counted = calls.filter(
-        (call) => call.time > now - limit.windowMs && call.visitor === visitor,
+        (call) =>
+          call.time > now - limit.windowMs &&
+          (limit.appWide || call.visitor === visitor),
       );
       return counted.length >= limit.max;
     });
