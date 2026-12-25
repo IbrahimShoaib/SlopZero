@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@google/genai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { generateContent } = vi.hoisted(() => ({ generateContent: vi.fn() }));
 
@@ -102,5 +103,27 @@ describe("POST /api/analyze", () => {
 
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/try again/i);
+  });
+
+  it("says the quota is used up when Gemini returns a 429", async () => {
+    generateContent.mockRejectedValue(
+      new ApiError({ status: 429, message: "RESOURCE_EXHAUSTED project 12345" }),
+    );
+
+    const res = await POST(post({ text: TEXT }));
+
+    expect(res.status).toBe(429);
+    const { error } = await res.json();
+    expect(error).toMatch(/quota/i);
+    expect(error).not.toContain("12345");
+  });
+
+  it("does not show internal error details to the caller", async () => {
+    generateContent.mockRejectedValue(new Error("secret internal detail"));
+
+    const res = await POST(post({ text: TEXT }));
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).not.toContain("secret");
   });
 });

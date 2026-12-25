@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { GoogleGenAI, Type } from "@google/genai";
+import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { MAX_TEXT_LENGTH, MIN_TEXT_LENGTH, VERDICTS, parseAnalysis } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
 
@@ -77,9 +77,14 @@ export async function POST(req: Request) {
     return NextResponse.json(result);
   } catch (error: unknown) {
     console.error("Error analyzing text:", error);
-    const errorMessage = error instanceof Error ? error.message : "Failed to analyze text";
+    if (error instanceof ApiError && error.status === 429) {
+      return NextResponse.json(
+        { error: "The Gemini quota is used up for now. Try again in a minute, or tomorrow if this keeps happening." },
+        { status: 429 }
+      );
+    }
     return NextResponse.json(
-      { error: errorMessage },
+      { error: "Something went wrong during analysis. Please try again." },
       { status: 500 }
     );
   }
