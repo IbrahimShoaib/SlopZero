@@ -56,4 +56,13 @@ describe("POST /api/analyze", () => {
     expect(sent).not.toContain("INJECTED");
     expect(sent).toContain("Not X. Not Y. Just Z.");
   });
+
+  it("keeps its instructions separate from the user's text", async () => {
+    await POST(post({ text: TEXT }));
+
+    const { contents, config } = generateContent.mock.calls[0][0];
+    expect(contents).toBe(TEXT);
+    expect(config.systemInstruction).toContain("Not X. Not Y. Just Z.");
+    expect(config.systemInstruction).not.toContain(TEXT);
+  });
 });
