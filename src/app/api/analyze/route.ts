@@ -43,7 +43,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const visitor = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+    // The last address is the one our own proxy added. Callers can fake the earlier ones.
+    const visitor = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown";
     const brokenLimit = checkRateLimit(visitor);
     if (brokenLimit) {
       return NextResponse.json({ error: brokenLimit.message }, { status: 429 });

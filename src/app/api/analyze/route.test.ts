@@ -176,5 +176,11 @@ describe("POST /api/analyze", () => {
       vi.advanceTimersByTime(60 * 60_000);
       expect((await from("2.2.2.2")).status).toBe(200);
     });
+
+    it("cannot be dodged by adding fake addresses in front of the real one", async () => {
+      for (let i = 0; i < 5; i++) await from(`9.9.9.${i}, 1.1.1.1`);
+
+      expect((await from("9.9.9.99, 1.1.1.1")).status).toBe(429);
+    });
   });
 });
