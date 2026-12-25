@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI, Type } from "@google/genai";
+import { MAX_TEXT_LENGTH, MIN_TEXT_LENGTH } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
@@ -15,15 +16,23 @@ Also consider general robotic, repetitive sentence structures, overly balanced "
 
 export async function POST(req: Request) {
   try {
-    const { text } = await req.json();
+    const body = await req.json().catch(() => null);
+    const text: unknown = body?.text;
 
-    if (!text || text.trim().length < 10) {
+    if (typeof text !== "string" || text.trim().length < MIN_TEXT_LENGTH) {
       return NextResponse.json(
         { error: "Text is too short for meaningful analysis." },
         { status: 400 }
       );
     }
-    
+
+    if (text.length > MAX_TEXT_LENGTH) {
+      return NextResponse.json(
+        { error: `Text is too long. The limit is ${MAX_TEXT_LENGTH.toLocaleString("en-US")} characters.` },
+        { status: 400 }
+      );
+    }
+
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
       contents: text,

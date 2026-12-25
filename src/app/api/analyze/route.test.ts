@@ -65,4 +65,26 @@ describe("POST /api/analyze", () => {
     expect(config.systemInstruction).toContain("Not X. Not Y. Just Z.");
     expect(config.systemInstruction).not.toContain(TEXT);
   });
+
+  it("accepts text at the 20,000 character limit and rejects anything longer", async () => {
+    expect((await POST(post({ text: "a".repeat(20_000) }))).status).toBe(200);
+
+    const res = await POST(post({ text: "a".repeat(20_001) }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/too long/i);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["text that is not a string", JSON.stringify({ text: 12345678901 })],
+    ["a null body", "null"],
+    ["a body that is not JSON", "not json"],
+  ])("rejects %s with a 400", async (_name, body) => {
+    const res = await POST(
+      new Request("http://localhost/api/analyze", { method: "POST", body }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
 });
