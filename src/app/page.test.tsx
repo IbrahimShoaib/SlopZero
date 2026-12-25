@@ -6,10 +6,10 @@ import Home from "./page";
 const fetchMock = vi.fn();
 const OUT_OF_DATE = /text has changed since this scan/i;
 
-const scanResult = (reasoning: string) =>
+const scanResult = (reasoning: string, overrides = {}) =>
   Response.json({
     score: 72,
-    verdict: "Likely AI",
+    verdict: "Heavy slop",
     reasoning,
     matches: [
       {
@@ -25,6 +25,7 @@ const scanResult = (reasoning: string) =>
         rewrite: "",
       },
     ],
+    ...overrides,
   });
 
 const type = (value: string) =>
@@ -54,6 +55,29 @@ describe("scan results", () => {
     expect(screen.getByText("It says nothing specific.")).toBeTruthy();
     expect(screen.getByText("Try: shows")).toBeTruthy();
     expect(screen.getByText("Try: delete it")).toBeTruthy();
+  });
+
+  it("show the score and its label", async () => {
+    fetchMock.mockResolvedValueOnce(scanResult("First scan."));
+    render(<Home />);
+    type("The first draft of my text.");
+    scan();
+
+    await screen.findByText("Heavy slop");
+    expect(screen.getByText("72/100")).toBeTruthy();
+  });
+
+  it("ask for more text instead of showing a score when the text is too short", async () => {
+    fetchMock.mockResolvedValueOnce(
+      scanResult("First scan.", { score: null, verdict: "Too short to score" }),
+    );
+    render(<Home />);
+    type("The first draft of my text.");
+    scan();
+
+    await screen.findByText("Too short to score");
+    expect(screen.getByText(/at least 40 words/i)).toBeTruthy();
+    expect(screen.queryByText(/\/100/)).toBeNull();
   });
 
   it("are marked out of date when the text changes, until the next scan", async () => {

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { SlopAnalysis } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
+import { MIN_WORDS } from "@/lib/score";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 
@@ -30,6 +31,29 @@ const EXAMPLES = [
     text: "I was walking down the street yesterday and saw a cat stuck in a tree. I didn't have a ladder, so I just stood there feeling useless until a neighbor came by with a long stick. We didn't actually save the cat, it just jumped down on its own. Typical.",
   },
 ];
+
+const VERDICT_STYLES = {
+  Clean: {
+    Icon: CheckCircle2,
+    badge: "text-emerald-500 bg-emerald-50 border-emerald-100",
+    bar: "bg-emerald-500",
+  },
+  "Some slop": {
+    Icon: AlertTriangle,
+    badge: "text-amber-500 bg-amber-50 border-amber-100",
+    bar: "bg-amber-500",
+  },
+  "Heavy slop": {
+    Icon: ShieldAlert,
+    badge: "text-rose-500 bg-rose-50 border-rose-100",
+    bar: "bg-rose-500",
+  },
+  "Too short to score": {
+    Icon: HelpCircle,
+    badge: "text-gray-500 bg-gray-50 border-gray-100",
+    bar: "",
+  },
+};
 
 export default function Home() {
   const [text, setText] = useState("");
@@ -90,30 +114,8 @@ export default function Home() {
     setError(null);
   };
 
-  const getVerdictColor = (verdict: string) => {
-    switch (verdict) {
-      case "Human":
-        return "text-emerald-500 bg-emerald-50 border-emerald-100";
-      case "Likely Human":
-        return "text-green-500 bg-green-50 border-green-100";
-      case "Uncertain":
-        return "text-amber-500 bg-amber-50 border-amber-100";
-      case "Likely AI":
-        return "text-orange-500 bg-orange-50 border-orange-100";
-      case "AI Slop":
-        return "text-rose-500 bg-rose-50 border-rose-100";
-      default:
-        return "text-gray-500 bg-gray-50 border-gray-100";
-    }
-  };
-
-  const getScoreColor = (score: number) => {
-    if (score < 20) return "bg-emerald-500";
-    if (score < 40) return "bg-green-500";
-    if (score < 60) return "bg-amber-500";
-    if (score < 80) return "bg-orange-500";
-    return "bg-rose-500";
-  };
+  const verdictStyle = result && VERDICT_STYLES[result.verdict];
+  const VerdictIcon = verdictStyle?.Icon ?? HelpCircle;
 
   return (
     <div
@@ -291,17 +293,10 @@ export default function Home() {
                   <div
                     className={cn(
                       "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest border mb-4",
-                      getVerdictColor(result.verdict),
+                      verdictStyle?.badge,
                     )}
                   >
-                    {result.verdict === "Human" ||
-                    result.verdict === "Likely Human" ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : result.verdict === "Uncertain" ? (
-                      <HelpCircle className="w-3 h-3" />
-                    ) : (
-                      <ShieldAlert className="w-3 h-3" />
-                    )}
+                    <VerdictIcon className="w-3 h-3" />
                     {result.verdict}
                   </div>
                   <h3 className="text-3xl font-bold tracking-tight">
@@ -309,24 +304,30 @@ export default function Home() {
                   </h3>
                 </div>
 
-                <div className="flex flex-col items-end">
-                  <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
-                    Slop Score
-                  </span>
-                  <div className="flex items-center gap-4">
-                    <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${result.score}%` }}
-                        transition={{ duration: 1, ease: "easeOut" }}
-                        className={cn("h-full", getScoreColor(result.score))}
-                      />
-                    </div>
-                    <span className="text-2xl font-mono font-bold">
-                      {result.score}%
+                {result.score === null ? (
+                  <p className="text-sm text-gray-500">
+                    A score needs at least {MIN_WORDS} words.
+                  </p>
+                ) : (
+                  <div className="flex flex-col items-end">
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                      Slop Score
                     </span>
+                    <div className="flex items-center gap-4">
+                      <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${result.score}/100` }}
+                          transition={{ duration: 1, ease: "easeOut" }}
+                          className={cn("h-full", verdictStyle?.bar)}
+                        />
+                      </div>
+                      <span className="text-2xl font-mono font-bold">
+                        {result.score}/100
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

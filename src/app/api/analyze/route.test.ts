@@ -12,8 +12,6 @@ vi.mock("@google/genai", async (importOriginal) => ({
 }));
 
 const GOOD_REPLY = {
-  score: 72,
-  verdict: "Likely AI",
   reasoning: "Uses a stock opener.",
   matches: [
     {
@@ -49,7 +47,22 @@ describe("POST /api/analyze", () => {
     const res = await POST(post({ text: TEXT }));
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(GOOD_REPLY);
+    expect(await res.json()).toEqual({
+      ...GOOD_REPLY,
+      score: null,
+      verdict: "Too short to score",
+    });
+  });
+
+  it("works out the score itself, ignoring any score Gemini sends", async () => {
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({ ...GOOD_REPLY, score: 99, verdict: "AI Slop" }),
+    });
+
+    const res = await POST(post({ text: `${TEXT} ${"word ".repeat(60)}` }));
+
+    // One weak match in a short text.
+    expect(await res.json()).toMatchObject({ score: 15, verdict: "Clean" });
   });
 
   it("ignores patterns sent by the caller and uses its own list", async () => {
@@ -98,12 +111,11 @@ describe("POST /api/analyze", () => {
 
   it.each([
     ["an empty reply", undefined],
-    ["a reply cut off mid-JSON", '{"score": 72, "verdi'],
+    ["a reply cut off mid-JSON", '{"reasoning": "Uses a st'],
     ["an empty object", "{}"],
     ["a missing match list", JSON.stringify({ ...GOOD_REPLY, matches: undefined })],
     ["a match with no quote", JSON.stringify({ ...GOOD_REPLY, matches: [{ ...GOOD_REPLY.matches[0], quote: undefined }] })],
-    ["a score above 100", JSON.stringify({ ...GOOD_REPLY, score: 140 })],
-    ["an unknown verdict", JSON.stringify({ ...GOOD_REPLY, verdict: "Robot" })],
+    ["no reasoning", JSON.stringify({ ...GOOD_REPLY, reasoning: undefined })],
   ])("reports a failure when Gemini sends %s", async (_name, text) => {
     generateContent.mockResolvedValue({ text });
 

@@ -1,13 +1,7 @@
 export const MIN_TEXT_LENGTH = 10;
 export const MAX_TEXT_LENGTH = 20_000;
 
-export const VERDICTS = [
-  "Human",
-  "Likely Human",
-  "Uncertain",
-  "Likely AI",
-  "AI Slop",
-] as const;
+export type Verdict = "Clean" | "Some slop" | "Heavy slop" | "Too short to score";
 
 export interface SlopMatch {
   pattern: string;
@@ -18,11 +12,16 @@ export interface SlopMatch {
   rewrite: string;
 }
 
-export interface SlopAnalysis {
-  score: number;
-  verdict: (typeof VERDICTS)[number];
+/** What Gemini reports. The score is worked out from it in score.ts. */
+export interface Findings {
   reasoning: string;
   matches: SlopMatch[];
+}
+
+export interface SlopAnalysis extends Findings {
+  /** 0 to 100, or null when the text is too short. */
+  score: number | null;
+  verdict: Verdict;
 }
 
 /** Finds a quote in the text, ignoring differences in spacing and curly quotes. */
@@ -48,10 +47,10 @@ const isMatch = (match: Partial<Record<keyof SlopMatch, unknown>> | null) =>
   typeof match.rewrite === "string";
 
 /**
- * Returns null when the model's reply is not a complete, valid analysis.
+ * Returns null when the model's reply is incomplete or malformed.
  * Drops matches whose quote is not really in the text.
  */
-export function parseAnalysis(reply: string | undefined, text: string): SlopAnalysis | null {
+export function parseFindings(reply: string | undefined, text: string): Findings | null {
   let data;
   try {
     data = JSON.parse(reply ?? "");
@@ -60,18 +59,17 @@ export function parseAnalysis(reply: string | undefined, text: string): SlopAnal
   }
 
   const valid =
-    typeof data?.score === "number" &&
-    data.score >= 0 &&
-    data.score <= 100 &&
-    VERDICTS.includes(data.verdict) &&
-    typeof data.reasoning === "string" &&
+    typeof data?.reasoning === "string" &&
     Array.isArray(data.matches) &&
     data.matches.every(isMatch);
   if (!valid) return null;
 
-  const matches = (data as SlopAnalysis).matches.flatMap((match) => {
-    const quote = findQuote(text, match.quote);
-    return quote ? [{ ...match, quote }] : [];
-  });
-  return { ...data, matches };
+  const { reasoning, matches }: Findings = data;
+  return {
+    reasoning,
+    matches: matches.flatMap((match) => {
+      const quote = findQuote(text, match.quote);
+      return quote ? [{ ...match, quote }] : [];
+    }),
+  };
 }
