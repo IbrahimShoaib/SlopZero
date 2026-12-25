@@ -36,6 +36,7 @@ export default function Home() {
   const [text, setText] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<SlopAnalysis | null>(null);
+  const [scannedText, setScannedText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showPatterns, setShowPatterns] = useState(false);
@@ -61,6 +62,7 @@ export default function Home() {
 
       const analysis: SlopAnalysis = await response.json();
       setResult(analysis);
+      setScannedText(text);
 
       // Scroll to results
       setTimeout(() => {
@@ -267,7 +269,9 @@ export default function Home() {
               <p className="text-sm font-medium">{error}</p>
             </motion.div>
           )}
+        </AnimatePresence>
 
+        <AnimatePresence mode="wait">
           {result && !isAnalyzing && (
             <motion.div
               initial={{ opacity: 0, y: 40 }}
@@ -275,6 +279,13 @@ export default function Home() {
               exit={{ opacity: 0, y: 20 }}
               className="mt-12 space-y-8"
             >
+              {text !== scannedText && (
+                <p className="p-4 bg-amber-50 border border-amber-100 rounded-xl text-sm font-medium text-amber-700">
+                  The text has changed since this scan. Scan again to update
+                  the result.
+                </p>
+              )}
+
               {/* Verdict Header */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
