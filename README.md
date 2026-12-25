@@ -4,8 +4,8 @@ Detect the unnatural. SlopZero is a minimalist AI text detector built with Next.
 
 ## Features
 - **Pattern Recognition**: Identifies common "slop" patterns (e.g., "In the ever-evolving landscape", "Not X. Not Y. Just Z.").
-- **Slop Score**: Get an uncertainty score from 0-100% indicating whether the text is human or AI-generated.
-- **Detailed Reasoning**: Markdown-rendered, detailed explanation behind why a block of text was flagged or cleared.
+- **Slop Score**: A score from 0 to 100 for how much slop is in the writing, based on the patterns found and the length of the text. It does not say who wrote it.
+- **Fixes**: Every match comes with the exact quote, why it is weak, and a suggested rewrite.
 
 ## Tech Stack
 - Frontend: Next.js (App Router), React, Tailwind CSS v4, Motion (Framer Motion)

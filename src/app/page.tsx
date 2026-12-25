@@ -12,19 +12,15 @@ import {
   Copy,
   Check,
   Info,
-  ChevronRight,
   ShieldAlert,
   X,
 } from "lucide-react";
+import type { SlopAnalysis } from "@/lib/analysis";
+import { SLOP_PATTERNS } from "@/lib/patterns";
+import { MIN_WORDS } from "@/lib/score";
 import { cn } from "@/lib/utils";
+import { markMatches } from "@/lib/highlight";
 import ReactMarkdown from "react-markdown";
-
-export interface SlopAnalysis {
-  score: number;
-  verdict: "Human" | "Likely Human" | "Uncertain" | "Likely AI" | "AI Slop";
-  reasoning: string;
-  detectedPatterns: string[];
-}
 
 const EXAMPLES = [
   {
@@ -37,53 +33,40 @@ const EXAMPLES = [
   },
 ];
 
-const SLOP_PATTERNS = [
-  {
-    pattern: "It's not X -- it's Y",
-    description:
-      "Example: 'This isn't just technical -- it's a mindset change.'",
+const VERDICT_STYLES = {
+  Clean: {
+    Icon: CheckCircle2,
+    badge: "text-emerald-500 bg-emerald-50 border-emerald-100",
+    bar: "bg-emerald-500",
   },
-  {
-    pattern: "Not X. Not Y. Just Z.",
-    description:
-      "Example: 'Not ambition. Not ego. Just a person who never learned to say enough.'",
+  "Some slop": {
+    Icon: AlertTriangle,
+    badge: "text-amber-500 bg-amber-50 border-amber-100",
+    bar: "bg-amber-500",
   },
-  {
-    pattern: "AI inflates the stakes of every argument.",
-    description:
-      "Example: 'This will fundamentally reshape how we think about everything.' or  'You are not running a race. You are setting the pace for everyone behind you.'",
+  "Heavy slop": {
+    Icon: ShieldAlert,
+    badge: "text-rose-500 bg-rose-50 border-rose-100",
+    bar: "bg-rose-500",
   },
-  {
-    pattern:
-      "Self-posed rhetorical questions answered immediately in the next sentence or clause.",
-    description:
-      "Examples: 'The result? Devastating.' or 'The worst part? Nobody saw it coming.'",
+  "Too short to score": {
+    Icon: HelpCircle,
+    badge: "text-gray-500 bg-gray-50 border-gray-100",
+    bar: "",
   },
-  {
-    pattern: "It's worth noting that...",
-    description:
-      "Filler transitions that signal nothing. AI tries introduce new points without actually connecting them to the previous argument. Also includes: 'It bears mentioning', 'Importantly', 'Notably'.",
-  },
-  {
-    pattern: "Invented compound labels",
-    description:
-      "AI appends abstract problem-nouns (paradox, trap, creep, divide, vacuum, inversion) to domain words - 'supervision paradox', 'acceleration trap', 'workload creep' - and uses them as if they're established, rigorously defined terms. Multiple such labels in the same piece is a strong signal of AI slop.",
-  },
-  {
-    pattern: "Think of it as...",
-    description:
-      "AI constantly reaches for metaphors and analogies to simplify concepts, but it often produces analogies that are less clear than the original concept. Examples: 'Think of it like a highway system for data', 'Its like asking someone to buy a car they are only allowed to sit in while its parked.'",
-  },
-];
+};
 
 export default function Home() {
   const [text, setText] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<SlopAnalysis | null>(null);
+  const [scannedText, setScannedText] = useState("");
+  const [selectedPart, setSelectedPart] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showPatterns, setShowPatterns] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
+  const adviceRef = useRef<HTMLDivElement>(null);
 
   const handleAnalyze = async () => {
     if (!text.trim()) return;
@@ -93,7 +76,7 @@ export default function Home() {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, patterns: SLOP_PATTERNS }),
+        body: JSON.stringify({ text }),
       });
 
       if (!response.ok) {
@@ -105,6 +88,8 @@ export default function Home() {
 
       const analysis: SlopAnalysis = await response.json();
       setResult(analysis);
+      setScannedText(text);
+      setSelectedPart(null);
 
       // Scroll to results
       setTimeout(() => {
@@ -133,30 +118,18 @@ export default function Home() {
     setError(null);
   };
 
-  const getVerdictColor = (verdict: string) => {
-    switch (verdict) {
-      case "Human":
-        return "text-emerald-500 bg-emerald-50 border-emerald-100";
-      case "Likely Human":
-        return "text-green-500 bg-green-50 border-green-100";
-      case "Uncertain":
-        return "text-amber-500 bg-amber-50 border-amber-100";
-      case "Likely AI":
-        return "text-orange-500 bg-orange-50 border-orange-100";
-      case "AI Slop":
-        return "text-rose-500 bg-rose-50 border-rose-100";
-      default:
-        return "text-gray-500 bg-gray-50 border-gray-100";
-    }
+  const parts = result ? markMatches(scannedText, result.matches) : [];
+  const shownMatches =
+    selectedPart === null ? (result?.matches ?? []) : parts[selectedPart].matches;
+
+  const togglePart = (index: number) => {
+    setSelectedPart(selectedPart === index ? null : index);
+    // On narrow screens the advice sits below the text.
+    adviceRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
-  const getScoreColor = (score: number) => {
-    if (score < 20) return "bg-emerald-500";
-    if (score < 40) return "bg-green-500";
-    if (score < 60) return "bg-amber-500";
-    if (score < 80) return "bg-orange-500";
-    return "bg-rose-500";
-  };
+  const verdictStyle = result && VERDICT_STYLES[result.verdict];
+  const VerdictIcon = verdictStyle?.Icon ?? HelpCircle;
 
   return (
     <div
@@ -311,7 +284,9 @@ export default function Home() {
               <p className="text-sm font-medium">{error}</p>
             </motion.div>
           )}
+        </AnimatePresence>
 
+        <AnimatePresence mode="wait">
           {result && !isAnalyzing && (
             <motion.div
               initial={{ opacity: 0, y: 40 }}
@@ -319,23 +294,23 @@ export default function Home() {
               exit={{ opacity: 0, y: 20 }}
               className="mt-12 space-y-8"
             >
+              {text !== scannedText && (
+                <p className="p-4 bg-amber-50 border border-amber-100 rounded-xl text-sm font-medium text-amber-700">
+                  The text has changed since this scan. Scan again to update
+                  the result.
+                </p>
+              )}
+
               {/* Verdict Header */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
                   <div
                     className={cn(
                       "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest border mb-4",
-                      getVerdictColor(result.verdict),
+                      verdictStyle?.badge,
                     )}
                   >
-                    {result.verdict === "Human" ||
-                    result.verdict === "Likely Human" ? (
-                      <CheckCircle2 className="w-3 h-3" />
-                    ) : result.verdict === "Uncertain" ? (
-                      <HelpCircle className="w-3 h-3" />
-                    ) : (
-                      <ShieldAlert className="w-3 h-3" />
-                    )}
+                    <VerdictIcon className="w-3 h-3" />
                     {result.verdict}
                   </div>
                   <h3 className="text-3xl font-bold tracking-tight">
@@ -343,24 +318,31 @@ export default function Home() {
                   </h3>
                 </div>
 
-                <div className="flex flex-col items-end">
-                  <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
-                    Slop Score
-                  </span>
-                  <div className="flex items-center gap-4">
-                    <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${result.score}%` }}
-                        transition={{ duration: 1, ease: "easeOut" }}
-                        className={cn("h-full", getScoreColor(result.score))}
-                      />
-                    </div>
-                    <span className="text-2xl font-mono font-bold">
-                      {result.score}%
+                {result.score === null ? (
+                  <p className="text-sm text-gray-500">
+                    A score needs at least {MIN_WORDS} words.
+                  </p>
+                ) : (
+                  <div className="flex flex-col items-end">
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                      Slop Score
                     </span>
+                    <div className="flex items-center gap-4">
+                      <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <motion.div
+                          data-testid="score-bar"
+                          initial={{ width: 0 }}
+                          animate={{ width: `${result.score}%` }}
+                          transition={{ duration: 1, ease: "easeOut" }}
+                          className={cn("h-full", verdictStyle?.bar)}
+                        />
+                      </div>
+                      <span className="text-2xl font-mono font-bold">
+                        {result.score}/100
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -377,28 +359,82 @@ export default function Home() {
                       <ReactMarkdown>{result.reasoning}</ReactMarkdown>
                     </div>
                   </div>
+
+                  {result.matches.length > 0 && (
+                    <>
+                      <p className="pt-4 text-xs font-bold uppercase tracking-widest text-gray-400">
+                        Your text: click a phrase to see how to fix it
+                      </p>
+                      <div className="bg-white border border-gray-100 p-6 rounded-2xl shadow-sm text-gray-700 leading-loose whitespace-pre-wrap break-words">
+                        {parts.map((part, i) =>
+                          part.matches.length === 0 ? (
+                            part.text
+                          ) : (
+                            // A real <button> can't wrap across lines like text does.
+                            <mark
+                              key={i}
+                              role="button"
+                              tabIndex={0}
+                              aria-pressed={selectedPart === i}
+                              onClick={() => togglePart(i)}
+                              onKeyDown={(e) => {
+                                if (e.key !== "Enter" && e.key !== " ") return;
+                                e.preventDefault();
+                                togglePart(i);
+                              }}
+                              className={cn(
+                                "cursor-pointer rounded px-0.5 text-inherit bg-amber-100 hover:bg-amber-200 transition-colors",
+                                selectedPart === i && "bg-amber-300 hover:bg-amber-300",
+                              )}
+                            >
+                              {part.text}
+                            </mark>
+                          ),
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Detected Patterns */}
-                <div className="space-y-4">
+                <div
+                  ref={adviceRef}
+                  className="space-y-4 md:sticky md:top-6 md:self-start"
+                >
                   <div className="flex items-center gap-2 text-gray-400">
                     <Zap className="w-4 h-4" />
                     <span className="text-xs font-bold uppercase tracking-widest">
                       Detected Patterns
                     </span>
+                    {selectedPart !== null && (
+                      <button
+                        onClick={() => setSelectedPart(null)}
+                        className="ml-auto text-xs font-medium text-gray-500 hover:text-black transition-colors"
+                      >
+                        Show all
+                      </button>
+                    )}
                   </div>
                   <div className="space-y-2">
-                    {result.detectedPatterns.length > 0 ? (
-                      result.detectedPatterns.map((pattern, i) => (
+                    {shownMatches.length > 0 ? (
+                      shownMatches.map((match, i) => (
                         <motion.div
                           initial={{ opacity: 0, x: 10 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: 0.1 * i }}
                           key={i}
-                          className="flex items-center gap-2 p-3 bg-white border border-gray-100 rounded-xl text-sm font-medium text-gray-700 shadow-sm"
+                          className="p-3 space-y-1 bg-white border border-gray-100 rounded-xl text-sm text-gray-500 shadow-sm"
                         >
-                          <ChevronRight className="w-3 h-3 text-gray-300" />
-                          {pattern}
+                          <q className="font-medium text-gray-700">
+                            {match.quote}
+                          </q>
+                          <p>{match.reason}</p>
+                          <p className="font-medium text-emerald-700">
+                            Try: {match.rewrite || "delete it"}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {match.pattern}
+                          </p>
                         </motion.div>
                       ))
                     ) : (
