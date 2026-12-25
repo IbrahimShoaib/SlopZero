@@ -126,4 +126,29 @@ describe("POST /api/analyze", () => {
     expect(res.status).toBe(500);
     expect((await res.json()).error).not.toContain("secret");
   });
+
+  describe("rate limit", () => {
+    const from = (ip: string) => {
+      const req = post({ text: TEXT });
+      req.headers.set("x-forwarded-for", ip);
+      return POST(req);
+    };
+
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it("allows 5 scans a minute per visitor", async () => {
+      for (let i = 0; i < 5; i++) expect((await from("1.1.1.1")).status).toBe(200);
+
+      const blocked = await from("1.1.1.1");
+      expect(blocked.status).toBe(429);
+      expect((await blocked.json()).error).toMatch(/too many scans/i);
+      expect(generateContent).toHaveBeenCalledTimes(5);
+
+      expect((await from("2.2.2.2")).status).toBe(200);
+
+      vi.advanceTimersByTime(60_000);
+      expect((await from("1.1.1.1")).status).toBe(200);
+    });
+  });
 });
