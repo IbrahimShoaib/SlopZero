@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI, Type } from "@google/genai";
+import { SLOP_PATTERNS } from "@/lib/patterns";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
 export async function POST(req: Request) {
   try {
-    const { text, patterns } = await req.json();
+    const { text } = await req.json();
 
     if (!text || text.trim().length < 10) {
       return NextResponse.json(
@@ -15,10 +16,7 @@ export async function POST(req: Request) {
     }
     
     // Format the patterns into a readable string for the prompt
-    let patternString = "";
-    if (patterns && Array.isArray(patterns)) {
-      patternString = patterns.map(p => `- "${p.pattern}": ${p.description}`).join("\n      ");
-    }
+    const patternString = SLOP_PATTERNS.map(p => `- "${p.pattern}": ${p.description}`).join("\n      ");
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
