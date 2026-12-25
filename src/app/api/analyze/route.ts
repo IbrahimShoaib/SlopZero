@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenAI, Type } from "@google/genai";
-import { MAX_TEXT_LENGTH, MIN_TEXT_LENGTH } from "@/lib/analysis";
+import { MAX_TEXT_LENGTH, MIN_TEXT_LENGTH, VERDICTS, parseAnalysis } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
             },
             verdict: {
               type: Type.STRING,
-              enum: ["Human", "Likely Human", "Uncertain", "Likely AI", "AI Slop"],
+              enum: [...VERDICTS],
               description: "A categorical verdict based on the score.",
             },
             reasoning: {
@@ -66,7 +66,14 @@ export async function POST(req: Request) {
       },
     });
 
-    const result = JSON.parse(response.text || "{}");
+    const result = parseAnalysis(response.text);
+    if (!result) {
+      console.error("Unusable reply from Gemini:", response.candidates?.[0]?.finishReason, response.promptFeedback);
+      return NextResponse.json(
+        { error: "The AI sent back an unusable reply. Please try again." },
+        { status: 502 }
+      );
+    }
     return NextResponse.json(result);
   } catch (error: unknown) {
     console.error("Error analyzing text:", error);

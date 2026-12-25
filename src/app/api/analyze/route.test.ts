@@ -87,4 +87,20 @@ describe("POST /api/analyze", () => {
     expect(res.status).toBe(400);
     expect(generateContent).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["an empty reply", undefined],
+    ["a reply cut off mid-JSON", '{"score": 72, "verdi'],
+    ["an empty object", "{}"],
+    ["a missing pattern list", JSON.stringify({ ...GOOD_REPLY, detectedPatterns: undefined })],
+    ["a score above 100", JSON.stringify({ ...GOOD_REPLY, score: 140 })],
+    ["an unknown verdict", JSON.stringify({ ...GOOD_REPLY, verdict: "Robot" })],
+  ])("reports a failure when Gemini sends %s", async (_name, text) => {
+    generateContent.mockResolvedValue({ text });
+
+    const res = await POST(post({ text: TEXT }));
+
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toMatch(/try again/i);
+  });
 });

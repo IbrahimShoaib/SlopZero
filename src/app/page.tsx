@@ -16,16 +16,10 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
+import type { SlopAnalysis } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
-
-export interface SlopAnalysis {
-  score: number;
-  verdict: "Human" | "Likely Human" | "Uncertain" | "Likely AI" | "AI Slop";
-  reasoning: string;
-  detectedPatterns: string[];
-}
 
 const EXAMPLES = [
   {
