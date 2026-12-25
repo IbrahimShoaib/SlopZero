@@ -16,7 +16,7 @@ Also consider general robotic, repetitive sentence structures, overly balanced "
 /** Returns null when Gemini's reply is unusable. Throws when the call itself fails. */
 export async function analyzeText(text: string, signal?: AbortSignal): Promise<SlopAnalysis | null> {
   const response = await ai.models.generateContent({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3.5-flash-lite",
     contents: text,
     config: {
       abortSignal: signal,
