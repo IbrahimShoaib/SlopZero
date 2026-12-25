@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     }
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+      model: "gemini-3.6-flash",
       contents: text,
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
