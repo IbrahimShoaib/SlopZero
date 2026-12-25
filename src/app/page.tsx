@@ -19,6 +19,7 @@ import type { SlopAnalysis } from "@/lib/analysis";
 import { SLOP_PATTERNS } from "@/lib/patterns";
 import { MIN_WORDS } from "@/lib/score";
 import { cn } from "@/lib/utils";
+import { markMatches } from "@/lib/highlight";
 import ReactMarkdown from "react-markdown";
 
 const EXAMPLES = [
@@ -60,10 +61,12 @@ export default function Home() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<SlopAnalysis | null>(null);
   const [scannedText, setScannedText] = useState("");
+  const [selectedPart, setSelectedPart] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showPatterns, setShowPatterns] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
+  const adviceRef = useRef<HTMLDivElement>(null);
 
   const handleAnalyze = async () => {
     if (!text.trim()) return;
@@ -86,6 +89,7 @@ export default function Home() {
       const analysis: SlopAnalysis = await response.json();
       setResult(analysis);
       setScannedText(text);
+      setSelectedPart(null);
 
       // Scroll to results
       setTimeout(() => {
@@ -112,6 +116,16 @@ export default function Home() {
     setText("");
     setResult(null);
     setError(null);
+  };
+
+  const parts = result ? markMatches(scannedText, result.matches) : [];
+  const shownMatches =
+    selectedPart === null ? (result?.matches ?? []) : parts[selectedPart].matches;
+
+  const togglePart = (index: number) => {
+    setSelectedPart(selectedPart === index ? null : index);
+    // On narrow screens the advice sits below the text.
+    adviceRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   const verdictStyle = result && VERDICT_STYLES[result.verdict];
@@ -345,19 +359,65 @@ export default function Home() {
                       <ReactMarkdown>{result.reasoning}</ReactMarkdown>
                     </div>
                   </div>
+
+                  {result.matches.length > 0 && (
+                    <>
+                      <p className="pt-4 text-xs font-bold uppercase tracking-widest text-gray-400">
+                        Your text: click a phrase to see how to fix it
+                      </p>
+                      <div className="bg-white border border-gray-100 p-6 rounded-2xl shadow-sm text-gray-700 leading-loose whitespace-pre-wrap break-words">
+                        {parts.map((part, i) =>
+                          part.matches.length === 0 ? (
+                            part.text
+                          ) : (
+                            // A real <button> can't wrap across lines like text does.
+                            <mark
+                              key={i}
+                              role="button"
+                              tabIndex={0}
+                              aria-pressed={selectedPart === i}
+                              onClick={() => togglePart(i)}
+                              onKeyDown={(e) => {
+                                if (e.key !== "Enter" && e.key !== " ") return;
+                                e.preventDefault();
+                                togglePart(i);
+                              }}
+                              className={cn(
+                                "cursor-pointer rounded px-0.5 text-inherit bg-amber-100 hover:bg-amber-200 transition-colors",
+                                selectedPart === i && "bg-amber-300 hover:bg-amber-300",
+                              )}
+                            >
+                              {part.text}
+                            </mark>
+                          ),
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Detected Patterns */}
-                <div className="space-y-4">
+                <div
+                  ref={adviceRef}
+                  className="space-y-4 md:sticky md:top-6 md:self-start"
+                >
                   <div className="flex items-center gap-2 text-gray-400">
                     <Zap className="w-4 h-4" />
                     <span className="text-xs font-bold uppercase tracking-widest">
                       Detected Patterns
                     </span>
+                    {selectedPart !== null && (
+                      <button
+                        onClick={() => setSelectedPart(null)}
+                        className="ml-auto text-xs font-medium text-gray-500 hover:text-black transition-colors"
+                      >
+                        Show all
+                      </button>
+                    )}
                   </div>
                   <div className="space-y-2">
-                    {result.matches.length > 0 ? (
-                      result.matches.map((match, i) => (
+                    {shownMatches.length > 0 ? (
+                      shownMatches.map((match, i) => (
                         <motion.div
                           initial={{ opacity: 0, x: 10 }}
                           animate={{ opacity: 1, x: 0 }}

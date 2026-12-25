@@ -6,25 +6,27 @@ import Home from "./page";
 const fetchMock = vi.fn();
 const OUT_OF_DATE = /text has changed since this scan/i;
 
+const scanMatches = [
+  {
+    pattern: "Overused AI words and phrases",
+    quote: "a testament to",
+    reason: "It says nothing specific.",
+    rewrite: "shows",
+  },
+  {
+    pattern: "It's worth noting that...",
+    quote: "Notably,",
+    reason: "Filler.",
+    rewrite: "",
+  },
+];
+
 const scanResult = (reasoning: string, overrides = {}) =>
   Response.json({
     score: 72,
     verdict: "Heavy slop",
     reasoning,
-    matches: [
-      {
-        pattern: "Overused AI words and phrases",
-        quote: "a testament to",
-        reason: "It says nothing specific.",
-        rewrite: "shows",
-      },
-      {
-        pattern: "It's worth noting that...",
-        quote: "Notably,",
-        reason: "Filler.",
-        rewrite: "",
-      },
-    ],
+    matches: scanMatches,
     ...overrides,
   });
 
@@ -33,7 +35,10 @@ const type = (value: string) =>
 const scan = () =>
   fireEvent.click(screen.getByRole("button", { name: /scan text/i }));
 
+const highlight = (name: string) => screen.getByRole("button", { name });
+
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn(); // missing from jsdom
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("scrollTo", vi.fn());
 });
@@ -55,6 +60,64 @@ describe("scan results", () => {
     expect(screen.getByText("It says nothing specific.")).toBeTruthy();
     expect(screen.getByText("Try: shows")).toBeTruthy();
     expect(screen.getByText("Try: delete it")).toBeTruthy();
+  });
+
+  it("mark weak phrases in the text, and clicking one shows only its advice", async () => {
+    fetchMock.mockResolvedValueOnce(scanResult("First scan."));
+    render(<Home />);
+    type("Notably, this is a testament to our work.");
+    scan();
+    await screen.findByText("First scan.");
+    expect(highlight("a testament to")).toBeTruthy();
+
+    fireEvent.click(highlight("Notably,"));
+    expect(screen.getByText("Filler.")).toBeTruthy();
+    expect(screen.queryByText("It says nothing specific.")).toBeNull();
+
+    fireEvent.keyDown(highlight("a testament to"), { key: "Enter" });
+    expect(screen.getByText("It says nothing specific.")).toBeTruthy();
+    expect(screen.queryByText("Filler.")).toBeNull();
+
+    fireEvent.click(highlight("a testament to"));
+    expect(screen.getByText("It says nothing specific.")).toBeTruthy();
+    expect(screen.getByText("Filler.")).toBeTruthy();
+  });
+
+  it("mark overlapping phrases as one, and show the advice for both", async () => {
+    const [match] = scanMatches;
+    fetchMock.mockResolvedValueOnce(
+      scanResult("First scan.", {
+        matches: [
+          { ...match, quote: "testament to our work", reason: "Second reason." },
+          { ...match, quote: "is a testament to", reason: "First reason." },
+        ],
+      }),
+    );
+    render(<Home />);
+    type("Notably, this is a testament to our work.");
+    scan();
+    await screen.findByText("First scan.");
+
+    fireEvent.click(highlight("is a testament to our work"));
+    expect(screen.getByText("First reason.")).toBeTruthy();
+    expect(screen.getByText("Second reason.")).toBeTruthy();
+  });
+
+  it("mark each use of a phrase that is reported twice", async () => {
+    const [, match] = scanMatches;
+    fetchMock.mockResolvedValueOnce(
+      scanResult("First scan.", { matches: [match, match] }),
+    );
+    render(<Home />);
+    type("Notably, this works. Notably, so does that.");
+    scan();
+    await screen.findByText("First scan.");
+
+    const marks = screen.getAllByRole("button", { name: "Notably," });
+    expect(marks).toHaveLength(2);
+    expect(marks[0].parentElement?.textContent).toBe(
+      "Notably, this works. Notably, so does that.",
+    );
   });
 
   it("show the score and its label", async () => {
