@@ -15,7 +15,14 @@ const GOOD_REPLY = {
   score: 72,
   verdict: "Likely AI",
   reasoning: "Uses a stock opener.",
-  detectedPatterns: ["In the ever-evolving landscape"],
+  matches: [
+    {
+      pattern: "Overused AI words and phrases",
+      quote: "In the ever-evolving landscape",
+      reason: "A stock opener that says nothing.",
+      rewrite: "",
+    },
+  ],
 };
 
 const TEXT = "In the ever-evolving landscape of modern technology.";
@@ -93,7 +100,8 @@ describe("POST /api/analyze", () => {
     ["an empty reply", undefined],
     ["a reply cut off mid-JSON", '{"score": 72, "verdi'],
     ["an empty object", "{}"],
-    ["a missing pattern list", JSON.stringify({ ...GOOD_REPLY, detectedPatterns: undefined })],
+    ["a missing match list", JSON.stringify({ ...GOOD_REPLY, matches: undefined })],
+    ["a match with no quote", JSON.stringify({ ...GOOD_REPLY, matches: [{ ...GOOD_REPLY.matches[0], quote: undefined }] })],
     ["a score above 100", JSON.stringify({ ...GOOD_REPLY, score: 140 })],
     ["an unknown verdict", JSON.stringify({ ...GOOD_REPLY, verdict: "Robot" })],
   ])("reports a failure when Gemini sends %s", async (_name, text) => {
@@ -103,6 +111,36 @@ describe("POST /api/analyze", () => {
 
     expect(res.status).toBe(502);
     expect((await res.json()).error).toMatch(/try again/i);
+  });
+
+  it("drops matches whose quote is not in the text", async () => {
+    const [real] = GOOD_REPLY.matches;
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({
+        ...GOOD_REPLY,
+        matches: [real, { ...real, quote: "a rich tapestry" }, { ...real, quote: " " }],
+      }),
+    });
+
+    const res = await POST(post({ text: TEXT }));
+
+    expect((await res.json()).matches).toEqual([real]);
+  });
+
+  it("matches quotes despite different spacing and quote marks, and returns the writer's own version", async () => {
+    generateContent.mockResolvedValue({
+      text: JSON.stringify({
+        ...GOOD_REPLY,
+        matches: [{ ...GOOD_REPLY.matches[0], quote: `It's not a "tool" -- it's (really) a mindset.` }],
+      }),
+    });
+
+    const res = await POST(
+      post({ text: "Hello. It\u2019s not a \u201ctool\u201d --\n  it\u2019s (really) a mindset. Bye." }),
+    );
+
+    const [match] = (await res.json()).matches;
+    expect(match.quote).toBe("It\u2019s not a \u201ctool\u201d --\n  it\u2019s (really) a mindset.");
   });
 
   it("says the quota is used up when Gemini returns a 429", async () => {

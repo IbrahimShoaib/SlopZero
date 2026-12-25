@@ -35,4 +35,18 @@ export const SLOP_PATTERNS = [
     description:
       "AI constantly reaches for metaphors and analogies to simplify concepts, but it often produces analogies that are less clear than the original concept. Examples: 'Think of it like a highway system for data', 'Its like asking someone to buy a car they are only allowed to sit in while its parked.'",
   },
+  {
+    pattern: "Overused AI words and phrases",
+    description:
+      "Excessive use of words like 'crucial', 'essential', 'vital', and stock phrases like 'In the ever-evolving landscape' or 'a testament to'.",
+  },
+  {
+    pattern: "Robotic, repetitive sentence structure",
+    description: "Sentence after sentence built the same way.",
+  },
+  {
+    pattern: "Overly balanced conclusion",
+    description:
+      "A closing paragraph that gives 'both sides' equal weight and commits to nothing.",
+  },
 ];

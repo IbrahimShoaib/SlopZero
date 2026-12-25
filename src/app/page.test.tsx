@@ -11,7 +11,20 @@ const scanResult = (reasoning: string) =>
     score: 72,
     verdict: "Likely AI",
     reasoning,
-    detectedPatterns: ["Stock opener"],
+    matches: [
+      {
+        pattern: "Overused AI words and phrases",
+        quote: "a testament to",
+        reason: "It says nothing specific.",
+        rewrite: "shows",
+      },
+      {
+        pattern: "It's worth noting that...",
+        quote: "Notably,",
+        reason: "Filler.",
+        rewrite: "",
+      },
+    ],
   });
 
 const type = (value: string) =>
@@ -31,6 +44,18 @@ afterEach(() => {
 });
 
 describe("scan results", () => {
+  it("show each quote with its reason and what to do about it", async () => {
+    fetchMock.mockResolvedValueOnce(scanResult("First scan."));
+    render(<Home />);
+    type("Notably, this is a testament to our work.");
+    scan();
+
+    await screen.findByText(/a testament to/, { selector: "q" });
+    expect(screen.getByText("It says nothing specific.")).toBeTruthy();
+    expect(screen.getByText("Try: shows")).toBeTruthy();
+    expect(screen.getByText("Try: delete it")).toBeTruthy();
+  });
+
   it("are marked out of date when the text changes, until the next scan", async () => {
     fetchMock.mockResolvedValueOnce(scanResult("First scan."));
     render(<Home />);

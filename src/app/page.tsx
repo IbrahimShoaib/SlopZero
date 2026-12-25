@@ -12,7 +12,6 @@ import {
   Copy,
   Check,
   Info,
-  ChevronRight,
   ShieldAlert,
   X,
 } from "lucide-react";
@@ -355,17 +354,25 @@ export default function Home() {
                     </span>
                   </div>
                   <div className="space-y-2">
-                    {result.detectedPatterns.length > 0 ? (
-                      result.detectedPatterns.map((pattern, i) => (
+                    {result.matches.length > 0 ? (
+                      result.matches.map((match, i) => (
                         <motion.div
                           initial={{ opacity: 0, x: 10 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: 0.1 * i }}
                           key={i}
-                          className="flex items-center gap-2 p-3 bg-white border border-gray-100 rounded-xl text-sm font-medium text-gray-700 shadow-sm"
+                          className="p-3 space-y-1 bg-white border border-gray-100 rounded-xl text-sm text-gray-500 shadow-sm"
                         >
-                          <ChevronRight className="w-3 h-3 text-gray-300" />
-                          {pattern}
+                          <q className="font-medium text-gray-700">
+                            {match.quote}
+                          </q>
+                          <p>{match.reason}</p>
+                          <p className="font-medium text-emerald-700">
+                            Try: {match.rewrite || "delete it"}
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {match.pattern}
+                          </p>
                         </motion.div>
                       ))
                     ) : (

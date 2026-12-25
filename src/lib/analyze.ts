@@ -11,7 +11,7 @@ Look for common LLM writing patterns. Use the following specific slop patterns a
 
 ${SLOP_PATTERNS.map((p) => `- "${p.pattern}": ${p.description}`).join("\n")}
 
-Also consider general robotic, repetitive sentence structures, overly balanced "both sides" concluding paragraphs, and excessive use of words like "crucial", "essential", "vital".`;
+List every match you find. If there are none, return an empty list.`;
 
 /** Returns null when Gemini's reply is unusable. Throws when the call itself fails. */
 export async function analyzeText(text: string, signal?: AbortSignal): Promise<SlopAnalysis | null> {
@@ -38,18 +38,39 @@ export async function analyzeText(text: string, signal?: AbortSignal): Promise<S
             type: Type.STRING,
             description: "A detailed explanation of why the text was flagged or cleared, mentioning specific patterns found.",
           },
-          detectedPatterns: {
+          matches: {
             type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "A list of specific AI-like phrases or patterns detected in the text.",
+            description: "Every place in the text that matches one of the patterns.",
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                pattern: {
+                  type: Type.STRING,
+                  enum: SLOP_PATTERNS.map((p) => p.pattern),
+                },
+                quote: {
+                  type: Type.STRING,
+                  description: "The shortest passage that shows the pattern, copied from the text character for character. Never shorten it with an ellipsis.",
+                },
+                reason: {
+                  type: Type.STRING,
+                  description: "One short sentence telling the writer why this passage is weak.",
+                },
+                rewrite: {
+                  type: Type.STRING,
+                  description: "Plain text to put in place of the quote, keeping the writer's meaning and adding no new facts. Empty if the quote is best deleted.",
+                },
+              },
+              required: ["pattern", "quote", "reason", "rewrite"],
+            },
           },
         },
-        required: ["score", "verdict", "reasoning", "detectedPatterns"],
+        required: ["score", "verdict", "reasoning", "matches"],
       },
     },
   });
 
-  const result = parseAnalysis(response.text);
+  const result = parseAnalysis(response.text, text);
   if (!result) {
     console.error("Unusable reply from Gemini:", response.candidates?.[0]?.finishReason, response.promptFeedback);
   }
