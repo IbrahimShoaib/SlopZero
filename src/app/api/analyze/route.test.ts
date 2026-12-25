@@ -150,5 +150,20 @@ describe("POST /api/analyze", () => {
       vi.advanceTimersByTime(60_000);
       expect((await from("1.1.1.1")).status).toBe(200);
     });
+
+    it("allows 30 scans a day per visitor", async () => {
+      for (let i = 0; i < 30; i++) {
+        expect((await from("1.1.1.1")).status).toBe(200);
+        vi.advanceTimersByTime(60_000);
+      }
+
+      const blocked = await from("1.1.1.1");
+      expect(blocked.status).toBe(429);
+      expect((await blocked.json()).error).toMatch(/tomorrow/i);
+      expect((await from("2.2.2.2")).status).toBe(200);
+
+      vi.advanceTimersByTime(24 * 60 * 60_000);
+      expect((await from("1.1.1.1")).status).toBe(200);
+    });
   });
 });

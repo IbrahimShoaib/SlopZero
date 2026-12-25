@@ -1,22 +1,30 @@
+interface Limit {
+  max: number;
+  windowMs: number;
+  message: string;
+}
+
 /**
  * Counts calls in memory, so each server instance has its own count and a
  * restart clears it. Use a shared store if the app runs on several instances.
  */
-export function createRateLimiter(max: number, windowMs: number) {
-  const calls = new Map<string, number[]>();
+export function createRateLimiter(limits: Limit[]) {
+  const longestWindow = Math.max(...limits.map((limit) => limit.windowMs));
+  let calls: { visitor: string; time: number }[] = [];
 
-  /** Records a call and returns true, or returns false if over the limit. */
-  return function allow(key: string): boolean {
-    const cutoff = Date.now() - windowMs;
-    for (const [k, times] of calls) {
-      const recent = times.filter((time) => time > cutoff);
-      if (recent.length > 0) calls.set(k, recent);
-      else calls.delete(k);
-    }
+  /** Records the call and returns undefined, or returns the limit it would break. */
+  return function check(visitor: string): Limit | undefined {
+    const now = Date.now();
+    calls = calls.filter((call) => call.time > now - longestWindow);
 
-    const recent = calls.get(key) ?? [];
-    if (recent.length >= max) return false;
-    calls.set(key, [...recent, Date.now()]);
-    return true;
+    const broken = limits.find((limit) => {
+      const counted = calls.filter(
+        (call) => call.time > now - limit.windowMs && call.visitor === visitor,
+      );
+      return counted.length >= limit.max;
+    });
+
+    if (!broken) calls.push({ visitor, time: now });
+    return broken;
   };
 }
