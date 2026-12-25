@@ -316,8 +316,9 @@ export default function Home() {
                     <div className="flex items-center gap-4">
                       <div className="w-48 h-2 bg-gray-100 rounded-full overflow-hidden">
                         <motion.div
+                          data-testid="score-bar"
                           initial={{ width: 0 }}
-                          animate={{ width: `${result.score}/100` }}
+                          animate={{ width: `${result.score}%` }}
                           transition={{ duration: 1, ease: "easeOut" }}
                           className={cn("h-full", verdictStyle?.bar)}
                         />

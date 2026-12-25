@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
@@ -65,6 +65,8 @@ describe("scan results", () => {
 
     await screen.findByText("Heavy slop");
     expect(screen.getByText("72/100")).toBeTruthy();
+    const bar = screen.getByTestId("score-bar");
+    await waitFor(() => expect(bar.style.width).toBe("72%"), { timeout: 2000 });
   });
 
   it("ask for more text instead of showing a score when the text is too short", async () => {
