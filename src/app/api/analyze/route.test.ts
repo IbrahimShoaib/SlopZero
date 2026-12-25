@@ -192,7 +192,7 @@ describe("POST /api/analyze", () => {
     it("allows 30 scans a day per visitor", async () => {
       for (let i = 0; i < 30; i++) {
         expect((await from("1.1.1.1")).status).toBe(200);
-        vi.advanceTimersByTime(60_000);
+        vi.advanceTimersByTime(3 * 60_000); // slow enough to stay under the hourly limit
       }
 
       const blocked = await from("1.1.1.1");
@@ -204,8 +204,8 @@ describe("POST /api/analyze", () => {
       expect((await from("1.1.1.1")).status).toBe(200);
     });
 
-    it("allows 60 scans an hour across all visitors", async () => {
-      for (let i = 0; i < 60; i++) expect((await from(`10.0.0.${i}`)).status).toBe(200);
+    it("allows 20 scans an hour across all visitors", async () => {
+      for (let i = 0; i < 20; i++) expect((await from(`10.0.0.${i}`)).status).toBe(200);
 
       const blocked = await from("2.2.2.2");
       expect(blocked.status).toBe(429);

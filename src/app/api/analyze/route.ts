@@ -10,7 +10,8 @@ const HOUR = 60 * MINUTE;
 const checkRateLimit = createRateLimiter([
   { max: 5, windowMs: MINUTE, message: "Too many scans. Please wait a minute and try again." },
   { max: 30, windowMs: 24 * HOUR, message: "You have reached the daily scan limit. Please try again tomorrow." },
-  { max: 60, windowMs: HOUR, message: "SlopZero is busy right now. Please try again later.", appWide: true },
+  // 20 an hour is 480 a day, under Gemini's free limit of 500.
+  { max: 20, windowMs: HOUR, message: "SlopZero is busy right now. Please try again later.", appWide: true },
 ]);
 
 export async function POST(req: Request) {
